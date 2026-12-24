@@ -37,7 +37,7 @@ class OsUtilsTests(unittest.TestCase):
     def test_move_to_trash_passes_paths_as_data(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp, "it's \"odd\".mkv")
+            target = Path(tmp, "it's $(odd) `x`.mkv")  # would break or run code if pasted into PowerShell
             target.write_text("x")
             seen = []
 
