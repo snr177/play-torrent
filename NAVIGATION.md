@@ -166,17 +166,19 @@ Each download shows its progress, size, speed ↓ ↑, time left and how many pe
 | **▶ Play** | Watch it now, even while it's still downloading. With several videos, pick one first. |
 | **❚❚ Pause** (yellow) | Pause the download. On a finished one, this stops sharing. |
 | **▶ Resume** (green) | Carry on downloading. Reads **Share again** on a finished one, or **Retry** after an error. |
-| **■ Stop** | Remove it from the list. You choose what happens to the files (below). |
+| **■ Stop** | Only while downloading. Stop it and remove it from the list. You choose what happens to the files (below). |
+| 🗑 | Delete it: **Move to Trash** (Recycle Bin on Windows) or **Delete permanently**. On a finished download it can also **Remove, keep the video**. |
 | 📁 | Show the files in Finder / Explorer / your file manager. |
 
-**Stop** asks first:
+**Stop** (or 🗑 on a finished download) asks first:
 
 | While downloading | When finished |
 | --- | --- |
 | **Stop, keep what downloaded** | **Remove, keep the video** |
-| **Stop and delete files** | **Delete the files** |
+| **Move to Trash** | **Move to Trash** |
+| **Delete permanently** | **Delete permanently** |
 
-Deleting removes only the torrent's own files. Converted copies or subtitles you added stay.
+**Move to Trash** moves the download's whole folder to the Trash, where you can put it back. **Delete permanently** removes only the torrent's own files, for good. Converted copies or subtitles you added stay.
 
 > [!TIP]
 > Want to carry on later? Use **Pause**, not Stop.
@@ -219,6 +221,19 @@ Click a movie poster to open its details on the right (double-click to play stra
 - **Play in VLC**
 - **Show in Finder** (Explorer / file manager)
 - **Convert**: make an MP4 or MKV copy that plays anywhere. Choose **High quality** for the best picture. The original isn't changed.
+- **Delete…**: see below.
+
+### Deleting
+
+Point at any poster (in the Library or on the Watch page) and press the 🗑 in its corner, or use **Delete…** in a movie's details. On a show's page there's **Delete show…**, **Delete season…**, and a 🗑 on each episode.
+
+| Choice | What happens |
+| --- | --- |
+| **Move to Trash** | Goes to the Trash (Recycle Bin on Windows). You can put it back from there. |
+| **Delete permanently** | Gone for good. |
+| **Also delete the whole folder** | Tick it to remove the video's folder with everything else in it (extras, subtitles, converted copies). |
+
+If the video is still in **Downloads**, it is removed from there too (or, for a pack with several videos, it just stops downloading the one you deleted).
 
 ---
 

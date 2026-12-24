@@ -79,6 +79,9 @@ export interface AppState {
     platform: 'macos' | 'windows' | 'linux'
     file_manager: string
     folder_picker: boolean
+    /** Files can be moved to the Trash (Recycle Bin on Windows). */
+    trash: boolean
+    trash_name: string
     install: { vlc: string; ffmpeg: string }
     down: number
     up: number
@@ -107,6 +110,8 @@ export interface Video {
   title: string
   media: Media
   folder: string
+  /** The folder directly inside the library holding this video ("" at the top). */
+  top_folder: string
   size: number
   modified: number
   thumbnail: string | null

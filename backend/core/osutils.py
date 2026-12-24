@@ -4,6 +4,7 @@
 - where VLC is installed and how to start it,
 - how to show a file in Finder / Explorer / the Linux file manager,
 - the native "choose folder" dialog,
+- moving files to the Trash / Recycle Bin,
 - install commands shown to the user.
 """
 from __future__ import annotations
@@ -159,6 +160,89 @@ def reveal(path: Path):
         except (OSError, subprocess.SubprocessError):
             pass
         open_folder(path.parent)
+
+
+TRASH_NAME = {"macos": "Trash", "windows": "Recycle Bin", "linux": "Trash"}[NAME]
+
+
+def _linux_trash_command() -> Optional[list[str]]:
+    if shutil.which("gio"):
+        return ["gio", "trash", "--"]
+    if shutil.which("trash-put"):
+        return ["trash-put", "--"]
+    return None  # KDE's kioclient is handled one file at a time in move_to_trash
+
+
+def trash_available() -> bool:
+    if NAME in ("macos", "windows"):
+        return True
+    return bool(_linux_trash_command() or any(shutil.which(k) for k in ("kioclient6", "kioclient5", "kioclient")))
+
+
+def move_to_trash(paths: list[Path]) -> None:
+    """Move files or folders to the Trash (Recycle Bin on Windows), so they can be put back.
+
+    Paths are passed as arguments / environment, never pasted into a script. Raises
+    RuntimeError if anything is still in place afterwards."""
+    paths = [Path(p) for p in paths if os.path.lexists(p)]
+    if not paths:
+        return
+    commands: list[list[str]] = []
+    env = None
+    if NAME == "macos":
+        if Path("/usr/bin/trash").is_file():  # macOS 15 and later
+            commands.append(["/usr/bin/trash", *map(str, paths)])
+        else:
+            commands.append(["osascript",
+                             "-e", "on run argv",
+                             "-e", "repeat with p in argv",
+                             "-e", 'tell application "Finder" to delete (POSIX file (contents of p) as alias)',
+                             "-e", "end repeat",
+                             "-e", "end run",
+                             *map(str, paths)])
+    elif NAME == "windows":
+        ps = (
+            "Add-Type -AssemblyName Microsoft.VisualBasic;"
+            "foreach ($p in ($env:PT_TRASH -split \"`n\")) { if (-not $p) { continue };"
+            " if (Test-Path -LiteralPath $p -PathType Container) {"
+            "  [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($p, 'OnlyErrorDialogs', 'SendToRecycleBin')"
+            " } else {"
+            "  [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($p, 'OnlyErrorDialogs', 'SendToRecycleBin') } }"
+        )
+        commands.append(_powershell(ps))
+        env = {**os.environ, "PT_TRASH": "\n".join(map(str, paths))}
+    else:
+        base = _linux_trash_command()
+        if base:
+            commands.append([*base, *map(str, paths)])
+        else:
+            kio = next((k for k in ("kioclient6", "kioclient5", "kioclient") if shutil.which(k)), None)
+            if kio is None:
+                raise RuntimeError("No Trash is available on this computer (install gio or trash-cli). "
+                                   "Use Delete permanently instead.")
+            commands += [[kio, "move", str(path), "trash:/"] for path in paths]
+    for command in commands:
+        try:
+            subprocess.run(command, capture_output=True, timeout=120, env=env)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    left = [p for p in paths if os.path.lexists(p)]
+    if left:
+        raise RuntimeError(f"Couldn't move {left[0].name} to the {TRASH_NAME}. "
+                           "It may be open in another app; close it and try again.")
+
+
+def delete_permanently(paths: list[Path]) -> None:
+    """Delete files or folders for good. Raises RuntimeError if anything is left."""
+    for path in paths:
+        path = Path(path)
+        try:
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            elif os.path.lexists(path):
+                path.unlink()
+        except OSError as exc:
+            raise RuntimeError(f"Couldn't delete {path.name}: {exc.strerror or exc}") from exc
 
 
 def folder_picker_available() -> bool:

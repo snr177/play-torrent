@@ -34,6 +34,40 @@ class OsUtilsTests(unittest.TestCase):
             osutils.move_old_data()
             self.assertTrue(old.exists() and Path(tmp, "d", "play-torrent", "state.json").exists())
 
+    def test_move_to_trash_passes_paths_as_data(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp, "it's \"odd\".mkv")
+            target.write_text("x")
+            seen = []
+
+            def fake_run(command, **kwargs):
+                seen.append((command, kwargs.get("env")))
+                target.unlink()
+            with mock.patch.object(osutils, "NAME", "windows"), mock.patch("subprocess.run", fake_run):
+                osutils.move_to_trash([target])
+            command, env = seen[0]
+            self.assertNotIn(str(target), " ".join(command))  # never pasted into the script
+            self.assertEqual(env["PT_TRASH"], str(target))
+
+    def test_move_to_trash_reports_what_is_left(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp, "film.mkv")
+            target.write_text("x")
+            with mock.patch.object(osutils, "NAME", "linux"), mock.patch("shutil.which", return_value=None):
+                with self.assertRaises(RuntimeError):
+                    osutils.move_to_trash([target])
+            with mock.patch.object(osutils, "NAME", "linux"), mock.patch("shutil.which", return_value="/usr/bin/gio"), \
+                    mock.patch("subprocess.run"):  # pretends to work but leaves the file
+                with self.assertRaises(RuntimeError):
+                    osutils.move_to_trash([target])
+            osutils.move_to_trash([Path(tmp, "missing.mkv")])  # nothing to do
+            folder = Path(tmp, "folder")
+            (folder / "sub").mkdir(parents=True)
+            osutils.delete_permanently([folder, target])
+            self.assertFalse(folder.exists() or target.exists())
+
     def test_vlc_command(self):
         self.assertEqual(osutils.vlc_command("/usr/bin/vlc"), ["/usr/bin/vlc"])
         self.assertEqual(osutils.vlc_command(osutils.FLATPAK_VLC), ["flatpak", "run", "org.videolan.VLC"])

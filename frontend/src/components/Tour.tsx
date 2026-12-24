@@ -49,7 +49,7 @@ const STEPS: Step[] = [
     route: '/downloads',
     target: 'nav-downloads',
     title: 'Downloads',
-    body: <>Everything you chose to download, with progress, speed and time left. <b>Pause</b>, <b>Resume</b> or <b>Stop</b> each one, and play it before it finishes.</>,
+    body: <>Everything you chose to download, with progress, speed and time left. <b>Pause</b>, <b>Resume</b> or <b>Stop</b> each one, play it before it finishes, and delete it with the bin.</>,
     color: 'mint',
   },
   {

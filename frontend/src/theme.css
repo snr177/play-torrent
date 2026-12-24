@@ -502,3 +502,20 @@ input.text:focus, select:focus, .search:focus-within { border-color: var(--viole
 @media (prefers-reduced-motion: reduce) {
   .tour-spot, .tour-card { animation: none; transition: none; }
 }
+
+/* ---- delete buttons ---------------------------------------------------------- */
+.poster-wrap { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.poster-wrap > .poster-card { flex: 1; }
+.poster-delete {
+  position: absolute; top: 8px; right: 8px; z-index: 3; display: grid; place-items: center;
+  width: 32px; height: 32px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(10, 8, 16, 0.72); color: #fff; backdrop-filter: blur(6px);
+  opacity: 0; transform: scale(0.8); transition: opacity 0.15s, transform 0.2s var(--spring), background 0.15s;
+}
+.poster-wrap:hover .poster-delete, .poster-delete:focus-visible { opacity: 1; transform: scale(1); }
+.poster-delete:hover { background: #e11d48; }
+@media (hover: none) { .poster-delete { opacity: 1; transform: none; } }
+.home-row > .poster-wrap { animation: pop-in 0.6s var(--spring) both; }
+.delete-folder { margin-top: 14px; align-items: flex-start; line-height: 1.4; }
+.delete-folder input { margin-top: 3px; }
+.btn.danger-ghost.drawer-delete { margin-top: 4px; }

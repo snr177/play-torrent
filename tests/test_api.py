@@ -128,6 +128,64 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(state(server)["torrents"], [])
             self.assertTrue(server.wait(lambda: not save_path.exists(), timeout=10))
 
+    def test_delete_from_library_and_trash_a_download(self):
+        from unittest import mock
+        from backend.core import osutils
+        with TestServer(self.root) as server:
+            key = server.client.post("/api/torrents/magnet", json={"magnet": self.seeder.magnet}).json()["key"]
+            self.assertTrue(server.wait(lambda: state(server)["torrents"][0]["progress"] >= 1.0))
+            save_path = Path(state(server)["torrents"][0]["save_path"])
+            self.assertEqual(len([p for p in save_path.rglob("*") if p.name == "film.mp4"]), 1)
+            (save_path / "notes.txt").write_text("kept until the folder goes")
+            videos = {v["name"]: v for v in server.client.get("/api/library", params={"refresh": "true"}).json()["videos"]}
+            self.assertEqual(set(videos), {"film.mp4", "sample.mkv"})
+            self.assertEqual(videos["film.mp4"]["top_folder"], save_path.name)
+
+            # One video, for good: the torrent stays (it has another video) but stops fetching it.
+            response = server.client.post("/api/library/delete", json={"ids": [videos["film.mp4"]["id"]], "trash": False})
+            self.assertEqual(response.status_code, 200, response.text)
+            files = {p.name for p in save_path.rglob("*") if p.is_file()}
+            self.assertNotIn("film.mp4", files)
+            self.assertIn("sample.mkv", files)
+            self.assertEqual(len(state(server)["torrents"]), 1)
+            names = [v["name"] for v in server.client.get("/api/library").json()["videos"]]
+            self.assertEqual(names, ["sample.mkv"])
+
+            # Its whole folder, to the Trash: the download leaves the list too.
+            trashed = []
+
+            def fake_trash(paths):
+                trashed.extend(paths)
+                osutils.delete_permanently(paths)
+            with mock.patch.object(osutils, "move_to_trash", fake_trash):
+                response = server.client.post("/api/library/delete", json={
+                    "ids": [videos["sample.mkv"]["id"]], "trash": True, "whole_folder": True})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual([p.name for p in trashed], [save_path.name])
+            self.assertFalse(save_path.exists())
+            self.assertEqual(state(server)["torrents"], [])
+
+            # A download moved to the Trash from Downloads goes as its whole folder.
+            key = server.client.post("/api/torrents/magnet", json={"magnet": self.seeder.magnet}).json()["key"]
+            self.assertTrue(server.wait(lambda: state(server)["torrents"][0]["progress"] >= 1.0))
+            save_path = Path(state(server)["torrents"][0]["save_path"])
+            trashed.clear()
+            with mock.patch.object(osutils, "move_to_trash", fake_trash):
+                response = server.client.delete(f"/api/torrents/{key}", params={"trash": "true"})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual([p.resolve() for p in trashed], [save_path.resolve()])
+            self.assertEqual(state(server)["torrents"], [])
+
+            # Nothing outside the library, and never the library folder itself.
+            import base64
+            library_dir = Path(server.client.get("/api/settings").json()["library_dir"])
+            (library_dir / "private.txt").write_text("secret")
+            for relative in (b"../../etc/hosts", b"private.txt", b"", b"."):
+                bad = base64.urlsafe_b64encode(relative).decode().rstrip("=")
+                response = server.client.post("/api/library/delete", json={"ids": [bad], "trash": False, "whole_folder": True})
+                self.assertEqual(response.status_code, 404, relative)
+            self.assertTrue(library_dir.is_dir() and (library_dir / "private.txt").exists())
+
     def test_security_rules(self):
         with TestServer(self.root, vlc=False) as server:
             plain = httpx.Client(base_url=server.url)

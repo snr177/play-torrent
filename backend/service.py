@@ -20,7 +20,7 @@ import libtorrent as lt
 from fastapi import WebSocket
 
 from . import APP_VERSION, config
-from .core import library, osutils
+from .core import library, osutils, subtitles
 from .core.convert import Converter
 from .core.compat import CompatStreams
 from .core.engine import TorrentEngine, TorrentRecord
@@ -53,6 +53,9 @@ class AppService:
         self._library_cache: Optional[list[library.VideoEntry]] = None
         self._incomplete: set[str] = set()
         self._convert_state = None
+        # Finished torrents that couldn't stop sharing yet (a player was open, or it was still a
+        # Watch Now stream). Checked every tick until they can be stopped.
+        self._stop_later: set[str] = set()
         self._ticks = 0
         self._task: Optional[asyncio.Task] = None
         for problem in self.engine.restore():
@@ -107,7 +110,10 @@ class AppService:
         if self.stop_sharing:
             # Also stop what is already complete and sharing right now.
             for record in list(self.engine.records.values()):
-                self.stop_if_done(record)
+                if not self.stop_if_done(record) and (record.watch or self.watch.for_key(record.key)):
+                    self._stop_later.add(record.key)  # being watched: stops when the player closes
+        else:
+            self._stop_later.clear()
 
     def stop_if_done(self, record: TorrentRecord) -> bool:
         """Stop uploading a finished download (never a video being watched)."""
@@ -119,6 +125,19 @@ class AppService:
         self.engine.pause(record)
         self.engine.request_save(record)
         return True
+
+    def _stop_waiting(self):
+        """Stop sharing the finished torrents that had to wait (once their player closes)."""
+        for key in list(self._stop_later):
+            record = self.engine.records.get(key)
+            if record is None or not self.stop_sharing:
+                self._stop_later.discard(key)
+            elif record.watch or self.watch.for_key(key):
+                continue  # still a Watch Now stream, or still being watched
+            else:
+                self._stop_later.discard(key)
+                if self.stop_if_done(record):
+                    self.notify("info", f"Stopped sharing {record.name or 'a finished download'}.")
 
     async def choose_library_dir(self) -> Optional[Path]:
         """Show the native folder picker (Finder, Explorer, zenity/kdialog)."""
@@ -172,6 +191,8 @@ class AppService:
             "title": media.label,
             "media": media.to_dict(),
             "folder": entry.path.parent.name,
+            # The folder directly inside the library holding this video ("" if it sits at the top).
+            "top_folder": _top_folder(entry.path, self.library_dir),
             "size": entry.size,
             "modified": entry.modified,
             "thumbnail": f"/media/thumb/{entry.id}?t={self.media_token}" if thumb else None,
@@ -181,6 +202,80 @@ class AppService:
 
     def library_path(self, video_id: str) -> Path:
         return library.decode_id(self.library_dir, video_id)
+
+    # ---- deleting -----------------------------------------------------------
+    def library_targets(self, video_ids: list[str], whole_folder: bool) -> list[Path]:
+        """What deleting these library videos removes: each video (with its own subtitles),
+        or, with whole_folder, the top folder holding it inside the library."""
+        root = self.library_dir.resolve()
+        found: list[Path] = []
+        for video_id in video_ids:
+            path = self.library_path(video_id)  # refuses anything outside the library
+            parts = path.relative_to(root).parts
+            if whole_folder and len(parts) > 1:
+                found.append(root / parts[0])
+            else:
+                found.append(path)
+                stem = path.stem.lower()
+                found += [p for p in path.parent.iterdir()
+                          if p.is_file() and subtitles.is_subtitle(p.name) and p.name.lower().startswith(stem + ".")]
+        unique = []
+        for path in sorted(set(found), key=lambda p: len(p.parts)):
+            if not any(within(path, kept) for kept in unique):
+                unique.append(path)
+        return unique
+
+    def release(self, targets: list[Path]) -> bool:
+        """Stop torrents from using files about to be deleted. A torrent whose folder goes is
+        removed from Downloads; one that loses some videos stops downloading them (and is
+        removed when it has no video left). True if a torrent was removed."""
+        removed = False
+        for record in list(self.engine.records.values()):
+            if record.watch:
+                continue
+            if any(within(record.save_path, target) for target in targets):
+                self._remove_record(record)
+                removed = True
+                continue
+            if not self.engine.valid(record) or record.handle.torrent_file() is None:
+                continue
+            info = record.handle.torrent_file()
+            videos = video_files(info)
+            hit = [index for index, path, _ in videos
+                   if any(within(record.save_path / path, target) for target in targets)]
+            if not hit:
+                continue
+            if len(hit) == len(videos):
+                self._remove_record(record)
+                removed = True
+            else:
+                for index in hit:
+                    record.handle.file_priority(index, 0)
+                self.engine.request_save(record)
+        return removed
+
+    def _remove_record(self, record: TorrentRecord):
+        session = self.watch.for_key(record.key)
+        if session is not None:
+            self.watch.stop(session.id)
+        self.engine.remove(record, delete_files=False)
+
+    def torrent_targets(self, record: TorrentRecord) -> list[Path]:
+        """What moving a download to the Trash takes: its own folder, or (for an old download
+        saved straight into a shared folder) just its files."""
+        folder = record.save_path.resolve()
+        library_dir = self.library_dir.resolve()
+        shared = folder == osutils.HOME.resolve() or within(library_dir, folder) or len(folder.parts) < 3
+        if not shared:
+            return [folder]
+        return [p for p in self.engine._own_files(record) if os.path.lexists(p)]
+
+    async def discard(self, targets: list[Path], trash: bool):
+        """Move to the Trash or delete for good, then rescan the library."""
+        try:
+            await asyncio.to_thread(osutils.move_to_trash if trash else osutils.delete_permanently, targets)
+        finally:
+            self.invalidate_library()
 
     # ---- torrents -----------------------------------------------------------
     def record(self, key: str) -> TorrentRecord:
@@ -241,6 +336,8 @@ class AppService:
                 "platform": osutils.NAME,
                 "file_manager": osutils.FILE_MANAGER,
                 "folder_picker": osutils.folder_picker_available(),
+                "trash": osutils.trash_available(),
+                "trash_name": osutils.TRASH_NAME,
                 "install": osutils.INSTALL_HINTS,
                 "down": down,
                 "up": up,
@@ -253,8 +350,12 @@ class AppService:
             record = self.engine.records.get(event.key)
             if record is None:
                 continue
-            if event.kind == "finished" and not record.watch:
+            if event.kind == "finished" and self.stop_sharing and record.watch:
+                self._stop_later.add(record.key)  # stops if it is kept in the library
+            elif event.kind == "finished":
                 stopped = self.stop_sharing and self.stop_if_done(record)
+                if self.stop_sharing and not stopped:
+                    self._stop_later.add(record.key)  # e.g. still open in the player
                 if record.seen_incomplete:
                     self.notify("success", f"Finished downloading {record.name}" + (". Stopped sharing it." if stopped else ""))
                     self.invalidate_library()
@@ -265,6 +366,7 @@ class AppService:
                 self.notify("error", f"Could not play: {session.error}")
             elif kind == "expired":
                 self.notify("info", "Stopped an unwatched stream and freed its space.")
+        self._stop_waiting()
         job = self.converter.job
         state = (job.id, job.state) if job else None
         if state != self._convert_state:
@@ -317,3 +419,20 @@ class AppService:
         self.thumbnails.shutdown()
         await asyncio.to_thread(self.engine.shutdown)
         shutil.rmtree(config.WATCH_CACHE, ignore_errors=True)
+
+
+def within(path: Path, folder: Path) -> bool:
+    """True if path is folder or inside it."""
+    try:
+        path, folder = os.path.normcase(os.path.realpath(path)), os.path.normcase(os.path.realpath(folder))
+        return os.path.commonpath((path, folder)) == folder
+    except ValueError:  # another drive (Windows)
+        return False
+
+
+def _top_folder(path: Path, library_dir: Path) -> str:
+    try:
+        parts = path.relative_to(library_dir).parts
+    except ValueError:
+        return ""
+    return parts[0] if len(parts) > 1 else ""

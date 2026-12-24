@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, FolderOpen, Info, MonitorPlay, Play } from 'lucide-react'
+import { ArrowLeft, Check, FolderOpen, Info, MonitorPlay, Play, Trash2 } from 'lucide-react'
 import { api } from '../api'
 import { useStore } from '../useStore'
 import { bytes, clock } from '../format'
 import { PosterArt } from '../components/PosterArt'
+import { DeleteVideos } from '../components/DeleteVideos'
 import { libraryKey, nextEpisode, shelves, swatch } from '../shelves'
 import { isWatched, readResume } from '../resume'
 import type { Video } from '../types'
@@ -16,6 +17,7 @@ export function ShowPage() {
   const { state, toast } = useStore()
   const [videos, setVideos] = useState<Video[] | null>(null)
   const [season, setSeason] = useState<number | null>(null)
+  const [deleting, setDeleting] = useState<{ videos: Video[]; label: string } | null>(null)
 
   useEffect(() => {
     api.library().then((r) => setVideos(r.videos), (e) => toast('error', e.message))
@@ -64,6 +66,14 @@ export function ShowPage() {
               <Play size={18} fill="currentColor" />
               {nextResume ? `Continue S${next.media.season} E${next.media.episode} · ${clock(nextResume.t)}` : `Play S${next.media.season} E${next.media.episode}`}
             </Link>
+            <button className="btn danger-ghost" onClick={() => setDeleting({ videos: show.episodes, label: show.title })}>
+              <Trash2 size={16} /> Delete show…
+            </button>
+            {show.seasons.length > 1 && (
+              <button className="btn danger-ghost" onClick={() => setDeleting({ videos: episodes, label: `${show.title} · Season ${current}` })}>
+                <Trash2 size={16} /> Delete season {current}…
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -105,11 +115,20 @@ export function ShowPage() {
                 <button className="icon-btn" title="Play in VLC" aria-label="Play in VLC" disabled={!state?.system.vlc} onClick={() => run(() => api.libraryVlc(e.id))}><MonitorPlay size={17} /></button>
                 <button className="icon-btn" title={showInLabel(state?.system)} aria-label={showInLabel(state?.system)} onClick={() => run(() => api.libraryReveal(e.id))}><FolderOpen size={17} /></button>
                 <Link className="icon-btn" title="Details and convert" aria-label="Details" to={`/library?video=${e.id}`}><Info size={17} /></Link>
+                <button className="icon-btn danger" title="Delete this episode" aria-label="Delete this episode" onClick={() => setDeleting({ videos: [e], label: e.title })}><Trash2 size={17} /></button>
               </div>
             </li>
           )
         })}
       </ol>
+      {deleting && (
+        <DeleteVideos
+          videos={deleting.videos}
+          label={deleting.label}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => setVideos((list) => list?.filter((v) => !deleting.videos.some((d) => d.id === v.id)) ?? null)}
+        />
+      )}
     </div>
   )
 }

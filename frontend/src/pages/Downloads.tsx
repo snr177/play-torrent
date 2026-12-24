@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Download, FolderOpen, Pause, Play, Radio, RotateCw, Square } from 'lucide-react'
+import { Download, FolderOpen, Pause, Play, Radio, RotateCw, Square, Trash2 } from 'lucide-react'
 import { api } from '../api'
 import { useStore } from '../useStore'
 import { bytes, eta, percent, speed } from '../format'
@@ -21,6 +21,10 @@ export function Downloads() {
   const { state, toast } = useStore()
   const navigate = useNavigate()
   const [removing, setRemoving] = useState<Torrent | null>(null)
+  // Opened with the bin button: only the delete choices, no "keep".
+  const [deleteOnly, setDeleteOnly] = useState(false)
+  const trashName = state?.system.trash_name ?? 'Trash'
+  const canTrash = state?.system.trash ?? true
   const [picking, setPicking] = useState<Torrent | null>(null)
   const [showWatched, setShowWatched] = useState(false)
 
@@ -42,10 +46,22 @@ export function Downloads() {
     }
   }
 
-  async function remove(deleteFiles: boolean) {
+  async function remove(deleteFiles: boolean, trash = false) {
     const torrent = removing
     setRemoving(null)
-    if (torrent) await run(() => api.remove(torrent.key, deleteFiles))
+    if (!torrent) return
+    try {
+      await api.remove(torrent.key, deleteFiles, trash)
+      if (trash) toast('success', `Moved “${torrent.title || torrent.name}” to the ${trashName}`)
+      else if (deleteFiles && !torrent.temporary) toast('success', `Deleted “${torrent.title || torrent.name}”`)
+    } catch (e) {
+      toast('error', (e as Error).message)
+    }
+  }
+
+  const ask = (torrent: Torrent, onlyDelete: boolean) => {
+    setDeleteOnly(onlyDelete)
+    setRemoving(torrent)
   }
 
   // Watch Now torrents aren't downloads the user asked for: hidden unless they want to see them.
@@ -116,8 +132,14 @@ export function Downloads() {
                       <Pause size={14} fill="currentColor" /> Pause
                     </button>
                   )}
-                  <button className="btn small ctl stop" onClick={() => setRemoving(t)} title={t.progress >= 1 ? 'Remove from this list' : 'Stop and remove this download'}>
-                    <Square size={13} fill="currentColor" /> Stop
+                  {t.progress < 1 && (
+                    <button className="btn small ctl stop" onClick={() => ask(t, false)} title="Stop and remove this download">
+                      <Square size={13} fill="currentColor" /> Stop
+                    </button>
+                  )}
+                  {/* A finished download has no Stop: the bin also offers to remove it and keep the video. */}
+                  <button className="icon-btn danger" title={t.progress >= 1 ? 'Remove or delete' : 'Delete from your computer'} aria-label={t.progress >= 1 ? 'Remove or delete' : 'Delete from your computer'} onClick={() => ask(t, t.progress < 1)}>
+                    <Trash2 size={17} />
                   </button>
                   {!t.temporary && (
                     <button className="icon-btn" title={showInLabel(state?.system)} aria-label={showInLabel(state?.system)} onClick={() => run(() => api.reveal(t.key))}>
@@ -133,7 +155,7 @@ export function Downloads() {
 
       {removing && (
         <Modal
-          title={removing.temporary ? `Stop “${removing.title || removing.name}”?` : removing.progress >= 1 ? `Remove “${removing.title || removing.name}” from Downloads?` : `Stop downloading “${removing.title || removing.name}”?`}
+          title={removing.temporary ? `Stop “${removing.title || removing.name}”?` : deleteOnly ? `Delete “${removing.title || removing.name}”?` : removing.progress >= 1 ? `Remove “${removing.title || removing.name}” from Downloads?` : `Stop downloading “${removing.title || removing.name}”?`}
           onClose={() => setRemoving(null)}
           actions={
             removing.temporary ? (
@@ -145,8 +167,13 @@ export function Downloads() {
               <>
                 <button className="btn ghost" onClick={() => setRemoving(null)}>Cancel</button>
                 <span className="spacer" />
-                <button className="btn secondary" onClick={() => remove(false)}>{removing.progress >= 1 ? 'Remove, keep the video' : 'Stop, keep what downloaded'}</button>
-                <button className="btn danger" onClick={() => remove(true)}>{removing.progress >= 1 ? 'Delete the files' : 'Stop and delete files'}</button>
+                {!deleteOnly && (
+                  <button className="btn ghost" onClick={() => remove(false)}>{removing.progress >= 1 ? 'Remove, keep the video' : 'Stop, keep what downloaded'}</button>
+                )}
+                {canTrash && (
+                  <button className="btn secondary" onClick={() => remove(false, true)}><Trash2 size={16} /> Move to {trashName}</button>
+                )}
+                <button className="btn danger" onClick={() => remove(true)}>Delete permanently</button>
               </>
             )
           }
@@ -154,9 +181,11 @@ export function Downloads() {
           <p>
             {removing.temporary
               ? 'This Watch Now stream will stop and its temporary data will be deleted.'
+              : deleteOnly
+                ? `It leaves this list and its files leave your computer. ${canTrash ? `Move them to the ${trashName} (you can put them back), or delete them for good.` : ''}`
               : removing.progress >= 1
-                ? 'It stops sharing and leaves this list. Keep the video in your library, or delete it from your computer.'
-                : `${percent(removing.progress)} has downloaded. Keep that part, or delete it from your computer. To carry on later, use Pause instead.`}
+                ? `It stops sharing and leaves this list. Keep the video in your library, move it to the ${trashName}, or delete it for good.`
+                : `${percent(removing.progress)} has downloaded. Keep that part, move it to the ${trashName}, or delete it for good. To carry on later, use Pause instead.`}
           </p>
         </Modal>
       )}

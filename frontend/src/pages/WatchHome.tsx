@@ -11,6 +11,7 @@ import { allResumePoints } from '../resume'
 import type { ResumePoint } from '../resume'
 import { PlayerToggle } from '../components/PlayerToggle'
 import { PosterArt } from '../components/PosterArt'
+import { DeleteVideos, PosterDeleteButton } from '../components/DeleteVideos'
 import { shelves } from '../shelves'
 import type { Player, Video } from '../types'
 import { pasteKey, vlcHint } from '../platform'
@@ -23,6 +24,7 @@ export function WatchHome() {
   const [player, setPlayer] = useState<Player>(() => (localStorage.getItem(PLAYER_KEY) as Player) || 'browser')
   const [busy, setBusy] = useState<'watch' | 'download' | null>(null)
   const [library, setLibrary] = useState<Video[]>([])
+  const [deleting, setDeleting] = useState<{ videos: Video[]; label: string } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const magnetInput = useRef<HTMLInputElement>(null)
   const vlc = !!state?.system.vlc
@@ -193,13 +195,16 @@ export function WatchHome() {
           <h2 className="section-title">Continue watching</h2>
           <div className="poster-grid home-row">
             {continuing.map(({ point, video: v }) => (
-              <Link key={v.id} to={`/play/${v.id}`} className="poster-card">
-                <PosterArt title={v.media.title} seed={v.media.group} kind={v.media.kind === 'episode' ? 'show' : 'movie'} still={v.thumbnail} badges={v.media.quality} progress={point.t / point.duration} />
-                <span className="poster-name" title={v.name}>{v.media.title}</span>
-                <span className="poster-sub">
-                  {v.media.kind === 'episode' ? `S${v.media.season} E${v.media.episode} · ` : ''}{clock(point.duration - point.t)} left
-                </span>
-              </Link>
+              <div key={v.id} className="poster-wrap">
+                <Link to={`/play/${v.id}`} className="poster-card">
+                  <PosterArt title={v.media.title} seed={v.media.group} kind={v.media.kind === 'episode' ? 'show' : 'movie'} still={v.thumbnail} badges={v.media.quality} progress={point.t / point.duration} />
+                  <span className="poster-name" title={v.name}>{v.media.title}</span>
+                  <span className="poster-sub">
+                    {v.media.kind === 'episode' ? `S${v.media.season} E${v.media.episode} · ` : ''}{clock(point.duration - point.t)} left
+                  </span>
+                </Link>
+                <PosterDeleteButton label={v.title} onClick={() => setDeleting({ videos: [v], label: v.title })} />
+              </div>
             ))}
           </div>
         </section>
@@ -214,25 +219,39 @@ export function WatchHome() {
           <div className="poster-grid home-row">
             {recent.map(({ show, movie }) =>
               show ? (
-                <Link key={show.group} to={`/library/show/${encodeURIComponent(show.group)}`} className="poster-card">
-                  <PosterArt title={show.title} seed={show.group} kind="show" still={show.thumbnail} badges={show.quality} />
-                  <span className="poster-name">{show.title}</span>
-                  <span className="poster-sub">
-                    {show.episodes.length === 1
-                      ? `S${show.episodes[0].media.season} E${show.episodes[0].media.episode}`
-                      : `${show.episodes.length} episodes`}
-                  </span>
-                </Link>
+                <div key={show.group} className="poster-wrap">
+                  <Link to={`/library/show/${encodeURIComponent(show.group)}`} className="poster-card">
+                    <PosterArt title={show.title} seed={show.group} kind="show" still={show.thumbnail} badges={show.quality} />
+                    <span className="poster-name">{show.title}</span>
+                    <span className="poster-sub">
+                      {show.episodes.length === 1
+                        ? `S${show.episodes[0].media.season} E${show.episodes[0].media.episode}`
+                        : `${show.episodes.length} episodes`}
+                    </span>
+                  </Link>
+                  <PosterDeleteButton label={show.title} onClick={() => setDeleting({ videos: show.episodes, label: show.title })} />
+                </div>
               ) : movie ? (
-                <Link key={movie.id} to={`/play/${movie.id}`} className="poster-card">
-                  <PosterArt title={movie.media.title} seed={movie.media.group} kind="movie" still={movie.thumbnail} badges={movie.media.quality} />
-                  <span className="poster-name" title={movie.name}>{movie.media.title}</span>
-                  <span className="poster-sub">{movie.media.year ?? 'Movie'}</span>
-                </Link>
+                <div key={movie.id} className="poster-wrap">
+                  <Link to={`/play/${movie.id}`} className="poster-card">
+                    <PosterArt title={movie.media.title} seed={movie.media.group} kind="movie" still={movie.thumbnail} badges={movie.media.quality} />
+                    <span className="poster-name" title={movie.name}>{movie.media.title}</span>
+                    <span className="poster-sub">{movie.media.year ?? 'Movie'}</span>
+                  </Link>
+                  <PosterDeleteButton label={movie.media.title} onClick={() => setDeleting({ videos: [movie], label: movie.media.title })} />
+                </div>
               ) : null,
             )}
           </div>
         </section>
+      )}
+      {deleting && (
+        <DeleteVideos
+          videos={deleting.videos}
+          label={deleting.label}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => setLibrary((list) => list.filter((v) => !deleting.videos.some((d) => d.id === v.id)))}
+        />
       )}
     </div>
   )
