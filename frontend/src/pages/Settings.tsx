@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { CheckCircle2, Coffee, FolderOpen, Star, XCircle } from 'lucide-react'
+import { CheckCircle2, Coffee, Compass, FolderOpen, Star, XCircle } from 'lucide-react'
+import { startTour } from '../tour'
 import { REPO_URL, SUPPORT_URL, isConfigured } from '../config'
 import { ffmpegHint, vlcHint } from '../platform'
 import { api } from '../api'
@@ -101,6 +102,12 @@ export function Settings() {
         <Check ok={!!system?.vlc} label="VLC" detail={system?.vlc ? 'Plays every format, including MKV, HEVC and AC3' : `Install with: ${vlcHint(system)}`} />
         <Check ok={!!system?.ffmpeg} label="FFmpeg" detail={system?.ffmpeg ? 'Thumbnails and conversion are available' : `Install with: ${ffmpegHint(system)}`} />
         <Check ok label="Browser player" detail="Plays MP4, M4V, MOV and WebM (H.264/AAC) directly in this window" />
+      </section>
+
+      <section className="panel">
+        <h3>Guided tour</h3>
+        <p className="muted small">A one-minute walk through the app: pasting a link, choosing a player, downloads, the library and the player's keys. See also the <a className="link" href={`${REPO_URL}/blob/main/NAVIGATION.md`} target="_blank" rel="noreferrer">user guide</a>.</p>
+        <button className="btn secondary" onClick={startTour}><Compass size={16} /> Show the tour</button>
       </section>
 
       <section className="panel">

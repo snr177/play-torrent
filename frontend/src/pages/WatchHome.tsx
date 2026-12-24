@@ -118,7 +118,7 @@ export function WatchHome() {
           </div>
           <Shapes />
         </div>
-        <div className={`magnet-box ${valid ? 'valid' : ''}`}>
+        <div className={`magnet-box ${valid ? 'valid' : ''}`} data-tour="magnet">
           <Link2 size={20} className="magnet-icon" />
           <input
             ref={magnetInput}
@@ -135,8 +135,9 @@ export function WatchHome() {
           </button>
         </div>
         <div className="hero-actions">
-          <PlayerToggle value={effectivePlayer} onChange={setPlayer} vlcAvailable={vlc} vlcHint={state?.system.install.vlc} />
+          <span data-tour="player" className="tour-wrap"><PlayerToggle value={effectivePlayer} onChange={setPlayer} vlcAvailable={vlc} vlcHint={state?.system.install.vlc} /></span>
           <span className="spacer" />
+          <span data-tour="start" className="tour-wrap">
           <button className="btn ghost" onClick={() => fileInput.current?.click()}>
             <FileUp size={16} /> .torrent file
           </button>
@@ -147,6 +148,7 @@ export function WatchHome() {
           <button className="btn primary big" onClick={(e) => { if (valid) confetti(e.currentTarget); void watch() }} disabled={!!busy}>
             {busy === 'watch' ? <Loader2 className="spin" size={18} /> : <Play size={18} fill="currentColor" />} Watch Now
           </button>
+          </span>
         </div>
         {!vlc && !state?.system.ffmpeg && (
           <p className="hint hero-hint">

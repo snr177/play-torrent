@@ -11,6 +11,7 @@ import { WatchHome } from './pages/WatchHome'
 import { WatchSession } from './pages/WatchSession'
 import { PlayVideo } from './pages/PlayVideo'
 import { ShowPage } from './pages/ShowPage'
+import { Tour } from './components/Tour'
 import { Downloads } from './pages/Downloads'
 import { Library } from './pages/Library'
 import { Settings } from './pages/Settings'
@@ -103,6 +104,7 @@ function Shell() {
         </div>
       )}
       <Toasts />
+      <Tour />
     </div>
   )
 }

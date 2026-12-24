@@ -458,3 +458,47 @@ input.text:focus, select:focus, .search:focus-within { border-color: var(--viole
 .home-row > :nth-child(5) { animation-delay: 240ms; }
 .home-row > :nth-child(6) { animation-delay: 300ms; }
 .home-row .pa-title { font-size: clamp(20px, 1.7vw, 26px); }
+
+/* ======================================================================
+   Guided tour
+   ====================================================================== */
+.tour-wrap { display: inline-flex; }
+.tour { position: fixed; inset: 0; z-index: 200; }
+.tour-catch { position: absolute; inset: 0; }
+.tour-spot {
+  position: fixed; border-radius: 22px; pointer-events: none;
+  box-shadow: 0 0 0 4px var(--yellow), 0 0 0 9999px rgba(10, 7, 16, 0.72);
+  transition: top 0.45s var(--spring), left 0.45s var(--spring), width 0.45s var(--spring), height 0.45s var(--spring), opacity 0.3s;
+  animation: spot-pulse 1.8s ease-in-out infinite;
+}
+.tour-spot.none { top: 50%; left: 50%; width: 0; height: 0; box-shadow: 0 0 0 9999px rgba(10, 7, 16, 0.72); animation: none; }
+@keyframes spot-pulse { 50% { box-shadow: 0 0 0 8px var(--yellow), 0 0 0 9999px rgba(10, 7, 16, 0.72); } }
+.tour-card {
+  position: fixed; width: 360px; max-width: calc(100vw - 32px); z-index: 1;
+  background: var(--surface); color: var(--text); border-radius: 24px; padding: 20px 22px 18px;
+  border-top: 8px solid var(--c); box-shadow: 0 8px 0 var(--cd), 0 24px 60px rgba(0, 0, 0, 0.5);
+  animation: tour-in 0.45s var(--spring) both;
+}
+@keyframes tour-in { from { opacity: 0; transform: translateY(14px) scale(0.94) rotate(-1deg); } }
+.tour-top { display: flex; align-items: center; justify-content: space-between; }
+.tour-count { font: 800 12px 'Baloo 2 Variable', sans-serif; letter-spacing: 0.08em; background: var(--c); color: #1a1424; border-radius: 99px; padding: 3px 10px 2px; }
+.tour-x { all: unset; cursor: pointer; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; color: var(--muted); }
+.tour-x:hover { background: var(--surface-2); color: var(--text); }
+.tour-x:focus-visible { outline: 3px solid var(--yellow); }
+.tour-card h2 { font-family: 'Chewy', cursive; font-weight: 400; font-size: 30px; line-height: 1.05; margin: 12px 0 8px; }
+.tour-body { color: var(--muted); font-size: 15px; line-height: 1.55; }
+.tour-body b { color: var(--text); }
+.tour-card kbd, .tour-keys kbd { font: 700 12px 'Baloo 2 Variable', sans-serif; background: var(--surface-3); color: var(--text); border-radius: 7px; padding: 1px 7px; box-shadow: 0 2px 0 var(--ledge); }
+.tour-keys { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 7px; }
+.tour-dots { display: flex; gap: 6px; margin: 16px 0 14px; }
+.tour-dots span { width: 8px; height: 8px; border-radius: 99px; background: var(--surface-3); transition: width 0.3s var(--spring), background 0.3s; }
+.tour-dots span.seen { background: var(--cd); }
+.tour-dots span.on { width: 24px; background: var(--c); }
+.tour-actions { display: flex; align-items: center; gap: 8px; }
+.btn.tour-next { background: var(--c); color: #1a1424; box-shadow: 0 4px 0 var(--cd); border: none; }
+.btn.tour-next:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 0 var(--cd); }
+.btn.tour-next:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--cd); }
+.btn.tour-next:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot, .tour-card { animation: none; transition: none; }
+}
