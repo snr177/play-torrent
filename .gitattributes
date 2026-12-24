@@ -1,0 +1,12 @@
+# Keep LF line endings in the repository and in every checkout (also on Windows), so the
+# committed frontend/dist and its fingerprint match on every OS.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+
+# Built output: hidden from GitHub's language stats and collapsed in diffs.
+frontend/dist/** linguist-generated=true

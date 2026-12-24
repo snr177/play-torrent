@@ -1,0 +1,12 @@
+# Weekly update PRs, including for the CI actions pinned to commit SHAs in ci.yml.
+# npm is left out: a frontend update also needs frontend/dist rebuilt (python run.py --build).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
