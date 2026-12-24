@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -72,6 +73,38 @@ class SharingTests(unittest.TestCase):
             self.assertTrue(t["paused"])
             self.assertEqual(t["progress"], 1.0)
             self.assertTrue(server.wait(lambda: self.torrent(server)["up"] == 0, timeout=15))
+
+    def test_a_download_finished_while_watching_stops_once_the_player_closes(self):
+        app = self.root / "app"
+        with TestServer(app) as server:
+            server.client.put("/api/settings", json={"stop_sharing": True})
+            self.download(server)
+            key = self.torrent(server)["key"]
+            self.assertTrue(server.wait(lambda: self.torrent(server)["has_metadata"]))
+            session = server.client.post("/api/watch", json={"key": key, "player": "browser"})
+            self.assertEqual(session.status_code, 200, session.text)
+            # It finishes while open in the player: it keeps going so playback isn't cut off.
+            self.assertTrue(server.wait(lambda: self.torrent(server)["state"] == "Seeding"))
+            time.sleep(3)  # long enough for the server to see it finish while the player is open
+            self.assertFalse(self.torrent(server)["paused"])
+            server.client.delete(f"/api/watch/{session.json()['id']}")
+            # Closing the player stops the sharing.
+            self.assertTrue(server.wait(lambda: self.torrent(server)["paused"], timeout=10))
+            self.assertEqual(self.torrent(server)["state"], "Done")
+
+    def test_turning_the_setting_on_while_watching_stops_after_the_player_closes(self):
+        app = self.root / "app"
+        with TestServer(app) as server:
+            self.download(server)
+            key = self.torrent(server)["key"]
+            self.assertTrue(server.wait(lambda: self.torrent(server)["state"] == "Seeding"))
+            session = server.client.post("/api/watch", json={"key": key, "player": "browser"}).json()
+            time.sleep(2)  # the player is open and the finish has been handled
+            server.client.put("/api/settings", json={"stop_sharing": True})
+            time.sleep(2)
+            self.assertFalse(self.torrent(server)["paused"])  # still open in the player
+            server.client.delete(f"/api/watch/{session['id']}")
+            self.assertTrue(server.wait(lambda: self.torrent(server)["paused"], timeout=10))
 
 
 if __name__ == "__main__":

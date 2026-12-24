@@ -47,7 +47,8 @@ export const api = {
   addTorrentFile: (file: File) => request<{ key: string; name: string }>('POST', '/api/torrents/file', undefined, file),
   pause: (key: string) => request('POST', `/api/torrents/${key}/pause`),
   resume: (key: string) => request('POST', `/api/torrents/${key}/resume`),
-  remove: (key: string, deleteFiles: boolean) => request('DELETE', `/api/torrents/${key}?delete_files=${deleteFiles}`),
+  remove: (key: string, deleteFiles: boolean, trash = false) =>
+    request('DELETE', `/api/torrents/${key}?delete_files=${deleteFiles}&trash=${trash}`),
   reveal: (key: string) => request('POST', `/api/torrents/${key}/reveal`),
   videos: (key: string) => request<TorrentVideo[]>('GET', `/api/torrents/${key}/videos`),
 
@@ -57,6 +58,8 @@ export const api = {
   librarySubtitle: (id: string, sub: string) => text(`/api/library/${id}/subtitles/${sub}`),
   libraryVlc: (id: string) => request('POST', `/api/library/${id}/vlc`),
   libraryReveal: (id: string) => request('POST', `/api/library/${id}/reveal`),
+  deleteVideos: (ids: string[], trash: boolean, wholeFolder: boolean) =>
+    request<{ removed: number }>('POST', '/api/library/delete', { ids, trash, whole_folder: wholeFolder }),
   convert: (id: string, format: 'mp4' | 'mkv', highQuality: boolean) =>
     request('POST', '/api/convert', { id, format, high_quality: highQuality }),
   cancelConvert: () => request('DELETE', '/api/convert'),

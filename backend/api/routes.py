@@ -20,7 +20,7 @@ from ..core.engine import AlreadyWatched
 from ..core.streaming import range_response
 from ..core.watch import launch_vlc
 from ..security import origin_is_local
-from ..service import AppService
+from ..service import AppService, within
 
 api = APIRouter(prefix="/api")
 media = APIRouter()
@@ -120,9 +120,19 @@ async def resume(key: str, request: Request):
 
 
 @api.delete("/torrents/{key}")
-async def remove(key: str, request: Request, delete_files: bool = False):
+async def remove(key: str, request: Request, delete_files: bool = False, trash: bool = False):
     svc = service(request)
     record = find_record(svc, key)
+    if trash and not record.watch:
+        # Move the download's folder to the Trash, where it can be put back from.
+        targets = svc.torrent_targets(record)
+        svc._remove_record(record)
+        await asyncio.sleep(0.5)  # let libtorrent close the files
+        try:
+            await svc.discard(targets, trash=True)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=409, detail=f"Removed from Downloads, but: {exc}")
+        return {"ok": True}
     session = svc.watch.for_key(key)
     if session is not None:
         svc.watch.stop(session.id, keep=False)
@@ -416,6 +426,32 @@ async def library_vlc(video_id: str, request: Request):
     except RuntimeError as exc:
         bad_request(exc)
     return {"ok": True}
+
+
+class LibraryDeleteBody(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=5000)
+    whole_folder: bool = False
+    trash: bool = True
+
+
+@api.post("/library/delete")
+async def library_delete(body: LibraryDeleteBody, request: Request):
+    """Move library videos (or their folders) to the Trash, or delete them for good."""
+    svc = service(request)
+    try:
+        targets = svc.library_targets(body.ids, body.whole_folder)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Video not found. Rescan the library and try again.")
+    job = svc.converter.job
+    if job is not None and job.state == "running" and any(within(job.source, t) for t in targets):
+        svc.converter.cancel()  # its source is about to go
+    if svc.release(targets):
+        await asyncio.sleep(0.5)  # let libtorrent close the files
+    try:
+        await svc.discard(targets, trash=body.trash)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    return {"ok": True, "removed": len(targets)}
 
 
 @api.post("/library/{video_id}/reveal")

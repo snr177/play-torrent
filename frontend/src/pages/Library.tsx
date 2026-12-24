@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Clapperboard, Film, FolderOpen, MonitorPlay, Play, RefreshCw, Search, Tv, Wand2, X } from 'lucide-react'
+import { Clapperboard, Film, FolderOpen, MonitorPlay, Play, RefreshCw, Search, Trash2, Tv, Wand2, X } from 'lucide-react'
 import { api } from '../api'
 import { useStore } from '../useStore'
 import { bytes, clock, date, percent } from '../format'
@@ -10,6 +10,7 @@ import { ffmpegHint, showInLabel } from '../platform'
 import { readResume } from '../resume'
 import { libraryKey, nextEpisode, shelves } from '../shelves'
 import { PosterArt } from '../components/PosterArt'
+import { DeleteVideos, PosterDeleteButton } from '../components/DeleteVideos'
 
 type Sort = 'newest' | 'name' | 'size'
 type Shelf = 'all' | 'movies' | 'shows'
@@ -19,6 +20,7 @@ export function Library() {
   const [videos, setVideos] = useState<Video[] | null>(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('newest')
+  const [deleting, setDeleting] = useState<{ videos: Video[]; label: string } | null>(null)
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const selectedId = params.get('video')
@@ -104,13 +106,16 @@ export function Library() {
                   const next = nextEpisode(s)
                   const resume = readResume(libraryKey(next))
                   return (
-                    <Link key={s.group} to={`/library/show/${encodeURIComponent(s.group)}`} className="poster-card">
-                      <PosterArt title={s.title} seed={s.group} kind="show" still={s.thumbnail} badges={s.quality} progress={resume ? resume.t / resume.duration : null} />
-                      <span className="poster-name">{s.title}</span>
-                      <span className="poster-sub">
-                        {s.seasons.length === 1 ? `Season ${s.seasons[0]}` : `${s.seasons.length} seasons`} · {s.episodes.length} {s.episodes.length === 1 ? 'episode' : 'episodes'}
-                      </span>
-                    </Link>
+                    <div key={s.group} className="poster-wrap">
+                      <Link to={`/library/show/${encodeURIComponent(s.group)}`} className="poster-card">
+                        <PosterArt title={s.title} seed={s.group} kind="show" still={s.thumbnail} badges={s.quality} progress={resume ? resume.t / resume.duration : null} />
+                        <span className="poster-name">{s.title}</span>
+                        <span className="poster-sub">
+                          {s.seasons.length === 1 ? `Season ${s.seasons[0]}` : `${s.seasons.length} seasons`} · {s.episodes.length} {s.episodes.length === 1 ? 'episode' : 'episodes'}
+                        </span>
+                      </Link>
+                      <PosterDeleteButton label={s.title} onClick={() => setDeleting({ videos: s.episodes, label: s.title })} />
+                    </div>
                   )
                 })}
               </div>
@@ -123,24 +128,38 @@ export function Library() {
                 {movies.map((v) => {
                   const resume = readResume(libraryKey(v))
                   return (
-                    <button key={v.id} className={`poster-card ${v.id === selectedId ? 'selected' : ''}`} onClick={() => setParam('video', v.id)} onDoubleClick={() => navigate(`/play/${v.id}`)}>
-                      <PosterArt title={v.media.title} seed={v.media.group} kind="movie" still={v.thumbnail} badges={v.media.quality} progress={resume ? resume.t / resume.duration : null} />
-                      <span className="poster-name" title={v.name}>{v.media.title}</span>
-                      <span className="poster-sub">{[v.media.year, bytes(v.size)].filter(Boolean).join(' · ')}</span>
-                    </button>
+                    <div key={v.id} className="poster-wrap">
+                      <button className={`poster-card ${v.id === selectedId ? 'selected' : ''}`} onClick={() => setParam('video', v.id)} onDoubleClick={() => navigate(`/play/${v.id}`)}>
+                        <PosterArt title={v.media.title} seed={v.media.group} kind="movie" still={v.thumbnail} badges={v.media.quality} progress={resume ? resume.t / resume.duration : null} />
+                        <span className="poster-name" title={v.name}>{v.media.title}</span>
+                        <span className="poster-sub">{[v.media.year, bytes(v.size)].filter(Boolean).join(' · ')}</span>
+                      </button>
+                      <PosterDeleteButton label={v.media.title} onClick={() => setDeleting({ videos: [v], label: v.media.title })} />
+                    </div>
                   )
                 })}
               </div>
             </section>
           )}
         </div>
-        {selected && <Details key={selected.id} video={selected} onClose={() => setParam('video', null)} />}
+        {selected && <Details key={selected.id} video={selected} onClose={() => setParam('video', null)} onDelete={() => setDeleting({ videos: [selected], label: selected.title })} />}
       </div>
+      {deleting && (
+        <DeleteVideos
+          videos={deleting.videos}
+          label={deleting.label}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            if (selected && deleting.videos.some((v) => v.id === selected.id)) setParam('video', null)
+            setVideos((list) => list?.filter((v) => !deleting.videos.some((d) => d.id === v.id)) ?? null)
+          }}
+        />
+      )}
     </div>
   )
 }
 
-function Details({ video, onClose }: { video: Video; onClose: () => void }) {
+function Details({ video, onClose, onDelete }: { video: Video; onClose: () => void; onDelete: () => void }) {
   const { state, toast } = useStore()
   const resume = readResume(`library:${video.id}`)
   const [format, setFormat] = useState<'mp4' | 'mkv'>('mp4')
@@ -178,6 +197,7 @@ function Details({ video, onClose }: { video: Video; onClose: () => void }) {
           <MonitorPlay size={16} /> Play in VLC
         </button>
         <button className="btn ghost" onClick={() => run(() => api.libraryReveal(video.id))}><FolderOpen size={16} /> {showInLabel(state?.system)}</button>
+        <button className="btn danger-ghost drawer-delete" onClick={onDelete}><Trash2 size={16} /> Delete…</button>
       </div>
 
       <section className="convert">

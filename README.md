@@ -41,7 +41,7 @@ Videos sort themselves into **Movies** and **TV Shows** from their file and fold
 <td width="50%" valign="top">
 
 ### ⬇️ Downloads you control
-Live progress, speed and time left, with clear **Pause**, **Resume** and **Stop** buttons. Play a video before it finishes. When a download is done, choose to keep sharing it or stop.
+Live progress, speed and time left, with clear **Pause**, **Resume** and **Stop** buttons (Stop goes away once it's finished; the bin removes or deletes it). Play a video before it finishes. When a download is done, choose to keep sharing it or stop.
 
 ### ⌨️ Made for the keyboard
 Space, arrows, **F** full screen, **V** subtitles, **A** picture size, **Esc** to leave. Press ⌘V / Ctrl+V anywhere to paste a link. It picks up where you stopped watching.
