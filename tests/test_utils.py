@@ -1,6 +1,22 @@
 import unittest
 
-from backend.core.utils import human_bytes, human_eta, safe_name
+from backend.core.utils import file_layout, human_bytes, human_eta, safe_name
+
+
+class FileLayoutTests(unittest.TestCase):
+    def test_new_and_old_libtorrent(self):
+        class New:  # libtorrent 2.1: layout(), and files() warns
+            def layout(self):
+                return "files"
+
+            def files(self):
+                raise AssertionError("the deprecated files() was called")
+
+        class Old:  # libtorrent 2.0: only files()
+            def files(self):
+                return "files"
+        self.assertEqual(file_layout(New()), "files")
+        self.assertEqual(file_layout(Old()), "files")
 
 
 class SafeNameTests(unittest.TestCase):

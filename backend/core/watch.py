@@ -23,12 +23,12 @@ from .engine import TorrentEngine, TorrentRecord
 from .streaming import TorrentFile
 from .osutils import INSTALL_HINTS, vlc_command
 from .subtitles import is_subtitle
-from .utils import find_vlc, is_video, pretty_title
+from .utils import file_layout, find_vlc, is_video, pretty_title
 
 
 def video_files(torrent_info) -> list[tuple[int, str, int]]:
     """(index, path, size) of each video in the torrent, largest first."""
-    files = torrent_info.files()
+    files = file_layout(torrent_info)
     found = [
         (index, files.file_path(index), files.file_size(index))
         for index in range(files.num_files())
@@ -201,7 +201,7 @@ class WatchManager:
             )
             priorities[session.file_index] = 7
             for index in range(torrent_info.num_files()):
-                if is_subtitle(torrent_info.files().file_path(index)):
+                if is_subtitle(file_layout(torrent_info).file_path(index)):
                     priorities[index] = 7  # tiny, and wanted from the start
             handle.prioritize_files(priorities)
             handle.set_flags(lt.torrent_flags.sequential_download)

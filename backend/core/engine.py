@@ -18,7 +18,7 @@ from typing import Optional
 import libtorrent as lt
 
 from ..config import SESSION_SETTINGS, TORRENTS_DIR
-from .utils import unique_folder
+from .utils import file_layout, unique_folder
 
 _STATE_NAMES = {
     "checking_files": "Checking files",
@@ -288,7 +288,7 @@ class TorrentEngine:
         info = record.handle.torrent_file()
         if info is None:
             return found
-        files = info.files()
+        files = file_layout(info)
         for index in range(files.num_files()):
             path = root / files.file_path(index)
             if _inside(root, path):

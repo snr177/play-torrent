@@ -60,6 +60,13 @@ def find_video_files(folder: Path) -> list[Path]:
     )
 
 
+def file_layout(torrent_info):
+    """The list of files in a torrent. libtorrent 2.1 renamed files() to layout() and warns
+    about the old name; 2.0 only has files()."""
+    layout = getattr(torrent_info, "layout", None)
+    return layout() if layout is not None else torrent_info.files()
+
+
 def unique_folder(parent: Path, name: str, key: str) -> Path:
     """A new folder for a torrent; falls back to a hash suffix if the name is taken."""
     base = safe_name(name, key[:12])

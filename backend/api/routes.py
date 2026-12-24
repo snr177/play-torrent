@@ -18,6 +18,7 @@ from .. import config
 from ..core import compat, osutils, subtitles as subs
 from ..core.engine import AlreadyWatched
 from ..core.streaming import range_response
+from ..core.utils import file_layout
 from ..core.watch import launch_vlc
 from ..security import origin_is_local
 from ..service import AppService, within
@@ -267,7 +268,7 @@ def session_subtitles(svc: AppService, session) -> list[subs.Subtitle]:
     if record is None or not svc.engine.valid(record):
         return []
     handle = record.handle
-    files = handle.torrent_file().files()
+    files = file_layout(handle.torrent_file())
     progress = handle.file_progress()
     video = files.file_path(session.file_index)
     have_ffmpeg = compat.ffmpeg_path() is not None
