@@ -46,14 +46,14 @@ export function Sidebar() {
           <PlayCircle size={18} /> Watch
           {watching > 0 && <span className="badge live">{watching}</span>}
         </NavLink>
-        <NavLink to="/downloads" className="nav-item" style={{ ['--c' as string]: 'var(--mint)' }}>
+        <NavLink to="/downloads" data-tour="nav-downloads" className="nav-item" style={{ ['--c' as string]: 'var(--mint)' }}>
           <Download size={18} /> Downloads
           {active > 0 && <span className="badge">{active}</span>}
         </NavLink>
-        <NavLink to="/library" className="nav-item" style={{ ['--c' as string]: 'var(--violet)' }}>
+        <NavLink to="/library" data-tour="nav-library" className="nav-item" style={{ ['--c' as string]: 'var(--violet)' }}>
           <Film size={18} /> Library
         </NavLink>
-        <NavLink to="/settings" className="nav-item" style={{ ['--c' as string]: 'var(--peach)' }}>
+        <NavLink to="/settings" data-tour="nav-settings" className="nav-item" style={{ ['--c' as string]: 'var(--peach)' }}>
           <Settings size={18} /> Settings
         </NavLink>
       </nav>
