@@ -19,6 +19,8 @@ import libtorrent as lt
 from fastapi import Request
 from fastapi.responses import Response, StreamingResponse
 
+from .utils import file_layout
+
 CHUNK = 256 * 1024
 # How far ahead of the player's read position libtorrent is asked to hurry.
 READAHEAD_BYTES = 24 * 1024 * 1024
@@ -63,7 +65,7 @@ class TorrentFile:
         self.handle = handle
         self._read_piece = read_piece
         self._cache: "OrderedDict[int, bytes]" = OrderedDict()
-        files = torrent_info.files()
+        files = file_layout(torrent_info)
         save_path = save_path.resolve()
         relative = Path(files.file_path(file_index))
         self.path = (save_path / relative).resolve()
