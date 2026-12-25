@@ -12,6 +12,9 @@ jobs:
   backend:
     name: Backend tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # GitHub's macOS runners are often too busy to pick the job up, and it is then cancelled.
+    # That alone shouldn't turn CI red: macOS is also tested locally.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:

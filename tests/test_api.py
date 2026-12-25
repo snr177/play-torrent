@@ -23,6 +23,21 @@ def session_of(server, session_id):
     return None
 
 
+def library_videos(server, names):
+    """The library's videos once exactly `names` are listed, else the last list seen.
+
+    Waits because the library hides a video until libtorrent counts its torrent as seeding,
+    which can come a moment after the torrent's progress reaches 100%.
+    """
+    seen = []
+
+    def listed():
+        seen[:] = server.client.get("/api/library", params={"refresh": "true"}).json()["videos"]
+        return {v["name"] for v in seen} == set(names)
+    server.wait(listed)
+    return seen
+
+
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows keeps files locked briefly
@@ -78,7 +93,7 @@ class ApiTests(unittest.TestCase):
             done = server.wait(lambda: next(t for t in state(server)["torrents"])["progress"] >= 1.0)
             self.assertTrue(done)
             # The kept download shows up in the library and plays from there.
-            videos = server.wait(lambda: server.client.get("/api/library", params={"refresh": "true"}).json()["videos"])
+            videos = library_videos(server, {"film.mp4", "sample.mkv"})
             self.assertEqual({v["name"] for v in videos}, {"film.mp4", "sample.mkv"})
             film = next(v for v in videos if v["name"] == "film.mp4")
             media = httpx.get(server.url + film["url"], headers={"Range": "bytes=0-99"})
@@ -137,7 +152,7 @@ class ApiTests(unittest.TestCase):
             save_path = Path(state(server)["torrents"][0]["save_path"])
             self.assertEqual(len([p for p in save_path.rglob("*") if p.name == "film.mp4"]), 1)
             (save_path / "notes.txt").write_text("kept until the folder goes")
-            videos = {v["name"]: v for v in server.client.get("/api/library", params={"refresh": "true"}).json()["videos"]}
+            videos = {v["name"]: v for v in library_videos(server, {"film.mp4", "sample.mkv"})}
             self.assertEqual(set(videos), {"film.mp4", "sample.mkv"})
             self.assertEqual(videos["film.mp4"]["top_folder"], save_path.name)
 
